@@ -52,13 +52,14 @@ const asistenciasTeoricasService = {
             [idAlumno]
         );
 
-        const totalClases = rows[0].total_clases || 0;
+        // El curso tiene un total fijo de bloques teóricos: el porcentaje se calcula sobre ese total
+        const BLOQUES_TEORICOS_REQUERIDOS = 12;
         const totalPresentes = rows[0].total_presentes || 0;
 
-        let nuevoPorcentaje = 0.00;
-        if (totalClases > 0) {
-            nuevoPorcentaje = ((totalPresentes / totalClases) * 100).toFixed(2);
-        }
+        const nuevoPorcentaje = Math.min(
+            (totalPresentes / BLOQUES_TEORICOS_REQUERIDOS) * 100,
+            100
+        ).toFixed(2);
 
         await executor.query(
             'UPDATE alumnos_detalle SET PORCENTAJE_ASISTENCIA_TEORICA = ? WHERE ID_USUARIO = ?',

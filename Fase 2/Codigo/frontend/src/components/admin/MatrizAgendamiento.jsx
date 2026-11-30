@@ -7,7 +7,7 @@ import { fetchVehiculos } from "../../services/vehiculoService";
 import { fetchBloqueos } from "../../services/bloqueoService";
 import { fetchAlumnos } from "../../services/alumnoService";
 import { fetchUsuarios } from "../../services/usuarioService";
-import { BLOQUES_HORARIOS, DIAS_AGENDA } from "../../data/agenda";
+import { bloquesDelDia, DIAS_AGENDA } from "../../data/agenda";
 import {
   fechaParaInput,
   fechaHoy,
@@ -266,7 +266,7 @@ function MatrizAgendamiento({ mostrarAlerta, onCambio, onIrABloqueos }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-black/10">
-              {BLOQUES_HORARIOS.map((bloque) => {
+              {bloquesDelDia(diaVisible).map((bloque) => {
                 // Contar cuántos vehículos operativos quedan sin bloqueo en este horario
                 const libres = operativosSede.filter((v) => !buscarBloqueo(v, diaVisible, bloque)).length;
                 const restringida = libres < operativosSede.length;
