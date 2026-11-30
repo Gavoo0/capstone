@@ -8,7 +8,7 @@ Plataforma web para gestionar los alumnos, clases prácticas, asistencia, evalua
 - **Alumnos:** consultar su avance psicotécnico, asistencia teórica, evaluaciones y clases; confirmar o cancelar una clase con un enlace personal; imprimir o guardar su certificado de avance como PDF.
 - **Instructores:** revisar su agenda, registrar clases realizadas e inasistencias, ingresar asistencia teórica y notas, y consultar la disponibilidad de flota.
 - **Administradores:** agendar clases, administrar usuarios, alumnos, vehículos y sedes, y gestionar bloqueos de vehículos e instructores.
-- **Agenda:** el backend evita solapamientos de clases y bloqueos para instructores y vehículos; solo permite agendar alumnos que cumplan los requisitos académicos.
+- **Agenda:** las clases se agendan en bloques de 40 minutos (ver "Horario de clases"). El backend evita solapamientos de clases y bloqueos para instructores y vehículos; solo permite agendar alumnos que cumplan los requisitos académicos.
 
 ## Tecnologías
 
@@ -37,7 +37,7 @@ Set-Location capstone
 cmd /c 'mysql --default-character-set=utf8mb4 -u root -p < "Fase 2\Evidencias Grupales\script_base_datos.sql"'
 cmd /c 'mysql --default-character-set=utf8mb4 -u root -p escuela_conductores < "Fase 2\Codigo\backend\database\init\002_preinscripciones.sql"'
 cmd /c 'mysql --default-character-set=utf8mb4 -u root -p escuela_conductores < "Fase 2\Codigo\backend\database\migrations\002_password_reset_tokens.sql"'
-cmd /c 'mysql --default-character-set=utf8mb4 -u root -p escuela_conductores < "Fase 2\Codigo\database\datos_prueba.sql"'
+cmd /c 'mysql --default-character-set=utf8mb4 -u root -p escuela_conductores < "Fase 2\Codigo\database\datos_prueba.sql"'   # opcional: cuentas demo
 
 # Instalar frontend y backend; el backend compila el frontend al iniciar.
 Set-Location "Fase 2\Codigo\frontend"
@@ -49,13 +49,23 @@ Copy-Item .env.example .env
 
 Si la base ya tenía una tabla `preinscripciones` con el formato anterior, no ejecutes de nuevo el inicializador; aplica una sola vez `Fase 2/Codigo/backend/database/migrations/001_preinscripciones_campos_contacto.sql` antes de importar los datos de prueba.
 
-Si ya tienes la base creada, aplica una sola vez `Fase 2/Codigo/backend/database/migrations/002_password_reset_tokens.sql` para agregar la invalidación de sesiones y los tokens de recuperación. En una base nueva, el inicializador `003_password_reset_tokens.sql` se ejecuta con el resto de scripts de creación.
+Si ya tienes la base creada, aplica **una sola vez y en orden** las migraciones que falten de `Fase 2/Codigo/backend/database/migrations/` (son manuales; en una base nueva los inicializadores de `database/init/` ya las incluyen):
 
-Edita `Fase 2/Codigo/backend/.env`: configura `DB_PORT=3306` para MySQL local y define `JWT_SECRET` con una cadena aleatoria de al menos 32 caracteres. Para generarla con Node:
+| Migración | Qué agrega |
+|---|---|
+| `002_password_reset_tokens.sql` | Invalidación de sesiones y tokens de recuperación de contraseña |
+| `003_vehiculos_marca_anio.sql` | Marca y año de los vehículos (catálogo NHTSA vPIC) |
+| `004_clases_confirmacion.sql` | Doble confirmación de clases (`AGENDADA_EL`, `CONFIRMACION_1`, `CONFIRMACION_2`) |
+
+Si aparece el error `Unknown column ... AGENDADA_EL`, falta aplicar la migración 004.
+
+Edita `Fase 2/Codigo/backend/.env`: configura `DB_PORT=3306` para MySQL local (`DB_PORT=3307` si usas Docker) y define `JWT_SECRET` con una cadena aleatoria de al menos 32 caracteres. Para generarla con Node:
 
 ```powershell
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
+
+Para crear un administrador inicial real, define `ADMIN_RUT`, `ADMIN_NOMBRE`, `ADMIN_APELLIDO`, `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 10 caracteres) en la terminal y ejecuta `npm run create-admin`. Para desarrollo local es más rápido usar las cuentas genéricas (ver "Cuentas de prueba").
 
 Para probar recuperación local sin configurar correo, el backend imprime el enlace en su terminal. En producción establece `NODE_ENV=production` y configura `FRONTEND_URL`, `ALLOWED_ORIGINS`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_SECURE`, `MAIL_FROM` y, si el proveedor lo requiere, `MAIL_USER` y `MAIL_PASSWORD`. El servidor no inicia en producción si faltan las credenciales de MySQL, si el usuario de MySQL es `root` o si no puede verificar MySQL o SMTP.
 
@@ -79,13 +89,37 @@ En una base nueva, Compose crea el esquema y la tabla de preinscripciones. Esper
 
 ## Cuentas de prueba
 
-| Rol | Correo | Contraseña inicial |
-|---|---|---|
-| Administrador | `admin@futuro.cl` | `Futuro2026` |
-| Instructor | `instructor@futuro.cl` | `Futuro2026` |
-| Alumno | `alumno@futuro.cl` | `Futuro2026` |
+### Cuentas genéricas (recomendadas)
 
-Son credenciales de desarrollo local. Al importar de nuevo el SQL se restaura esa contraseña. En el primer inicio de sesión, el backend migra el hash de prueba a bcrypt.
+Desde `Fase 2/Codigo/backend`, con MySQL activo y las migraciones aplicadas:
+
+```powershell
+npm run create-generic-users
+```
+
+El script crea (o restablece) estas cuentas y deja al alumno con la evaluación psicotécnica aprobada. Se puede ejecutar varias veces.
+
+| Rol | Correo | RUT | Contraseña |
+|---|---|---|---|
+| Administrador | `admin.generico@futuro.cl` | `17000001-3` | `Clave1234` |
+| Instructor | `instructor.generico@futuro.cl` | `17000002-1` | `Clave1234` |
+| Alumno | `alumno.generico@futuro.cl` | `17000003-K` | `Clave1234` |
+
+### Cuentas demo con datos de ejemplo (opcional)
+
+Al importar `Fase 2/Codigo/database/datos_prueba.sql` se crean `admin@futuro.cl`, `instructor@futuro.cl` y `alumno@futuro.cl` con la contraseña `Futuro2026`, junto con clases y asistencias de ejemplo. No lo importes sobre una base con datos propios: puede sobrescribir cuentas que usen esos RUT.
+
+Todas son credenciales de desarrollo local; no deben usarse en producción. En el primer inicio de sesión, el backend migra los hashes antiguos a bcrypt.
+
+## Horario de clases y avance del alumno
+
+- Cada clase práctica ocupa **un bloque de 40 minutos**. No hay clases sábado ni domingo.
+- Lunes a jueves: 09:40 a 13:00 y 15:00 a 20:20 (13 bloques).
+- Viernes: 09:40 a 13:00 y 15:00 a 19:00 (11 bloques).
+- La ficha de avance del alumno considera 3 pruebas psicotécnicas, 12 bloques de clase teórica y 12 clases prácticas.
+- Para ser habilitado, el alumno necesita la evaluación psicotécnica aprobada y al menos 75 % de asistencia teórica (9 de 12 bloques).
+- Doble confirmación: el alumno confirma su clase 24 horas antes y de nuevo 3 horas antes; si no confirma, el sistema libera el cupo automáticamente (revisión cada 5 minutos).
+- Las clases ya guardadas con el horario anterior de 90 minutos no coinciden con los bloques nuevos; reagéndalas o elimínalas.
 
 ## Estado y límites conocidos
 
@@ -96,6 +130,8 @@ El backend valida los RUT y los intervalos de agenda en el servidor, serializa l
 El bloqueo MySQL serializa las escrituras de agenda por simplicidad y consistencia; para varias sedes con alto volumen conviene reemplazarlo por bloqueos separados por recurso. Los límites de intentos usan memoria del proceso: con varias instancias, configúralos también en el proxy o gateway compartido.
 
 Docker Compose configura MySQL para desarrollo local y publica el puerto solo en `127.0.0.1`; no es una configuración de producción. Para producción usa una cuenta MySQL de mínimo privilegio, secretos propios, HTTPS y `TRUST_PROXY` solo cuando conozcas el número exacto de proxies delante de Express.
+
+Pendiente: Dockerfiles de la aplicación (Compose solo levanta MySQL) y pruebas de rendimiento y seguridad.
 
 Las comprobaciones automáticas se ejecutan con `npm test` en `Fase 2/Codigo/backend` y `npm run lint` más `npm run build` en `Fase 2/Codigo/frontend`. GitHub Actions ejecuta esos pasos en cada push y pull request.
 
@@ -108,7 +144,9 @@ Fase 2/
  │   ├─ backend/        API, reglas de negocio y esquema MySQL
  │   ├─ frontend/       Aplicación React
  │   └─ database/       Datos de prueba
- └─ Evidencias Grupales/
+ ├─ Evidencias Grupales/     Documentos del proyecto (diseño, pruebas, manual técnico, informe)
+ ├─ Evidencias Individuales/ Diarios de reflexión y autoevaluaciones
+ └─ Herramienta Sprints (Apps Script)/  Tablero de sprints sobre Google Sheets
 Fase 3/                 Evidencias de cierre
 ```
 
