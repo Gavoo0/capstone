@@ -1,10 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validarSolicitud, buscarAsignacion, ahoraEnChile, fechaTextoValida, BLOQUES_HORARIOS } = require('../src/utils/reservaAlumno');
+const { validarSolicitud, buscarAsignacion, ahoraEnChile, fechaTextoValida, BLOQUES_HORARIOS, bloquesDelDia } = require('../src/utils/reservaAlumno');
 
 // Lunes 2 de noviembre de 2026, 10:00 en Chile (UTC-3 en esa fecha, horario de verano)
 const AHORA = new Date('2026-11-02T13:00:00Z');
-const bloque = { horaInicio: '15:00', horaFin: '16:30' };
+const bloque = { horaInicio: '15:00', horaFin: '15:40' };
 
 test('calcula la fecha y hora de Chile', () => {
     assert.deepEqual(ahoraEnChile(AHORA), { fecha: '2026-11-02', minutos: 600 });
@@ -26,18 +26,30 @@ test('rechaza fechas inválidas, fines de semana y pasado', () => {
 
 test('rechaza horarios que no son bloques oficiales', () => {
     assert.match(validarSolicitud({ fecha: '2026-11-03', horaInicio: '15:00', horaFin: '17:00' }, AHORA), /bloques de clase/);
+    assert.match(validarSolicitud({ fecha: '2026-11-03', horaInicio: '15:00', horaFin: '16:30' }, AHORA), /bloques de clase/); // las clases duran 40 min
+    assert.match(validarSolicitud({ fecha: '2026-11-06', horaInicio: '19:00', horaFin: '19:40' }, AHORA), /bloques de clase/); // el viernes termina a las 19:00
     assert.match(validarSolicitud({ fecha: '2026-11-03', horaInicio: '03:00', horaFin: '04:30' }, AHORA), /bloques de clase/);
 });
 
 test('exige 2 horas de anticipación el mismo día y máximo 30 días adelante', () => {
-    assert.match(validarSolicitud({ fecha: '2026-11-02', horaInicio: '11:30', horaFin: '13:00' }, AHORA), /2 horas/);
-    assert.match(validarSolicitud({ fecha: '2026-11-02', horaInicio: '09:40', horaFin: '11:10' }, AHORA), /2 horas/);
+    assert.match(validarSolicitud({ fecha: '2026-11-02', horaInicio: '11:40', horaFin: '12:20' }, AHORA), /2 horas/);
+    assert.match(validarSolicitud({ fecha: '2026-11-02', horaInicio: '09:40', horaFin: '10:20' }, AHORA), /2 horas/);
     assert.equal(validarSolicitud({ fecha: '2026-12-02', ...bloque }, AHORA), null); // justo 30 días
     assert.match(validarSolicitud({ fecha: '2026-12-03', ...bloque }, AHORA), /30 días/);
 });
 
-test('los bloques oficiales son los de la agenda', () => {
-    assert.equal(BLOQUES_HORARIOS.length, 5);
+test('los bloques son de 40 minutos y dependen del día', () => {
+    assert.equal(BLOQUES_HORARIOS.length, 13);
+    const lunes = bloquesDelDia('2026-11-02');
+    assert.equal(lunes.length, 13);
+    assert.deepEqual(lunes[0], { inicio: '09:40', fin: '10:20' });
+    assert.deepEqual(lunes[4], { inicio: '12:20', fin: '13:00' });
+    assert.deepEqual(lunes[5], { inicio: '15:00', fin: '15:40' });
+    assert.deepEqual(lunes[12], { inicio: '19:40', fin: '20:20' });
+    const viernes = bloquesDelDia('2026-11-06');
+    assert.equal(viernes.length, 11);
+    assert.deepEqual(viernes[10], { inicio: '18:20', fin: '19:00' });
+    assert.deepEqual(bloquesDelDia('2026-11-07'), []); // sábado
     assert.ok(fechaTextoValida('2026-02-28'));
     assert.ok(!fechaTextoValida('2026-02-30'));
 });

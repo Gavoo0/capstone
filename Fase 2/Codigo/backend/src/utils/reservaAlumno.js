@@ -1,15 +1,6 @@
 // Reglas para que el alumno reserve sus propias clases prácticas.
 // Son funciones puras (sin base de datos) para poder probarlas fácilmente.
 
-// Mismos bloques que usa la agenda del administrador (frontend/src/data/agenda.js)
-const BLOQUES_HORARIOS = [
-    { inicio: '09:40', fin: '11:10' },
-    { inicio: '11:30', fin: '13:00' },
-    { inicio: '15:00', fin: '16:30' },
-    { inicio: '16:45', fin: '18:15' },
-    { inicio: '18:30', fin: '20:00' },
-];
-
 const ZONA_HORARIA = 'America/Santiago';
 const MINUTOS_MINIMOS_ANTES = 120; // La clase se puede reservar hasta 2 horas antes de empezar
 const DIAS_MAXIMOS_ADELANTE = 30; // y hasta 30 días hacia adelante
@@ -46,15 +37,40 @@ const ahoraEnChile = (ahora = new Date()) => {
 };
 
 const aMinutos = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+const aHora = (minutos) => `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
 
-const esBloqueOficial = (horaInicio, horaFin) => BLOQUES_HORARIOS.some((b) => b.inicio === horaInicio && b.fin === horaFin);
+// Las clases prácticas duran 40 minutos y se dan seguidas dentro del horario de atención.
+// Mismos bloques que usa la agenda del administrador (frontend/src/data/agenda.js)
+const DURACION_BLOQUE_MINUTOS = 40;
+const generarBloques = (franjas) => franjas.flatMap(([desde, hasta]) => {
+    const bloques = [];
+    for (let m = aMinutos(desde); m + DURACION_BLOQUE_MINUTOS <= aMinutos(hasta); m += DURACION_BLOQUE_MINUTOS) {
+        bloques.push({ inicio: aHora(m), fin: aHora(m + DURACION_BLOQUE_MINUTOS) });
+    }
+    return bloques;
+});
+// Lunes a jueves: 09:40-13:00 y 15:00-20:20. Viernes: 09:40-13:00 y 15:00-19:00.
+const BLOQUES_LUNES_A_JUEVES = generarBloques([['09:40', '13:00'], ['15:00', '20:20']]);
+const BLOQUES_VIERNES = generarBloques([['09:40', '13:00'], ['15:00', '19:00']]);
+const BLOQUES_HORARIOS = BLOQUES_LUNES_A_JUEVES;
+
+// Bloques de clase de una fecha YYYY-MM-DD (vacío en fin de semana)
+const bloquesDelDia = (fecha) => {
+    const dia = diaSemana(fecha);
+    if (dia >= 1 && dia <= 4) return BLOQUES_LUNES_A_JUEVES;
+    if (dia === 5) return BLOQUES_VIERNES;
+    return [];
+};
+
+const esBloqueOficial = (horaInicio, horaFin, fecha) =>
+    (fecha ? bloquesDelDia(fecha) : BLOQUES_HORARIOS).some((b) => b.inicio === horaInicio && b.fin === horaFin);
 
 // Devuelve un texto con el problema, o null si el bloque se puede reservar
 const validarSolicitud = ({ fecha, horaInicio, horaFin }, ahora = new Date()) => {
     if (!fechaTextoValida(fecha)) return 'La fecha no es válida. Use el formato AAAA-MM-DD.';
-    if (!esBloqueOficial(horaInicio, horaFin)) return 'Ese horario no es uno de los bloques de clase de la escuela.';
     const dia = diaSemana(fecha);
     if (dia === 0 || dia === 6) return 'Las clases prácticas se reservan de lunes a viernes.';
+    if (!esBloqueOficial(horaInicio, horaFin, fecha)) return 'Ese horario no es uno de los bloques de clase de la escuela.';
 
     const hoy = ahoraEnChile(ahora);
     if (fecha < hoy.fecha) return 'No se pueden reservar clases en fechas pasadas.';
@@ -91,6 +107,6 @@ const buscarAsignacion = ({ vehiculos, instructores, clases, bloqueos, fecha, ho
 };
 
 module.exports = {
-    BLOQUES_HORARIOS, MAX_CLASES_PENDIENTES, DIAS_MAXIMOS_CONSULTA, ESTADOS_ACTIVOS,
+    BLOQUES_HORARIOS, DURACION_BLOQUE_MINUTOS, bloquesDelDia, MAX_CLASES_PENDIENTES, DIAS_MAXIMOS_CONSULTA, ESTADOS_ACTIVOS,
     fechaTextoValida, sumarDias, diaSemana, ahoraEnChile, esBloqueOficial, validarSolicitud, buscarAsignacion,
 };

@@ -2,7 +2,7 @@ import { useState } from "react";
 import ModalFormulario from "./ModalFormulario";
 import { agendarClase } from "../../services/claseService";
 import { estaHabilitado, ASISTENCIA_MINIMA } from "../../services/alumnoService";
-import { BLOQUES_HORARIOS } from "../../data/agenda";
+import { BLOQUES_HORARIOS, bloquesDelDia } from "../../data/agenda";
 
 // Formulario para agendar una clase práctica
 // valoresIniciales llega desde la matriz cuando se aprieta un bloque "Disponible"
@@ -22,6 +22,11 @@ function ModalAgendarClase({ valoresIniciales, sedes, vehiculos, alumnos, instru
   const handleChange = (e) => {
     if (e.target.name === "idSede") {
       setFormData({ ...formData, idSede: e.target.value, idVehiculo: "" });
+    } else if (e.target.name === "fecha") {
+      // El viernes hay menos bloques: si el elegido ya no existe ese día, se limpia
+      const nuevos = e.target.value ? bloquesDelDia(e.target.value) : BLOQUES_HORARIOS;
+      const sigueVigente = nuevos.some((b) => `${b.inicio}-${b.fin}` === formData.bloque);
+      setFormData({ ...formData, fecha: e.target.value, bloque: sigueVigente ? formData.bloque : "" });
     } else {
       setFormData({ ...formData, [e.target.name]: e.target.value });
     }
@@ -128,7 +133,7 @@ function ModalAgendarClase({ valoresIniciales, sedes, vehiculos, alumnos, instru
           <label htmlFor="c-bloque" className="campo-etiqueta">Bloque horario</label>
           <select id="c-bloque" name="bloque" className="campo" value={formData.bloque} onChange={handleChange}>
             <option value="">Selecciona un bloque</option>
-            {BLOQUES_HORARIOS.map((b) => (
+            {(formData.fecha ? bloquesDelDia(formData.fecha) : BLOQUES_HORARIOS).map((b) => (
               <option key={b.inicio} value={`${b.inicio}-${b.fin}`}>{b.inicio} a {b.fin}</option>
             ))}
           </select>

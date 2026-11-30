@@ -6,7 +6,7 @@ import { fetchClases, confirmarClasePorToken, cancelarClasePorToken, estaConfirm
 import { fetchAsistenciasAlumno } from "../services/asistenciaService";
 import { fetchEvaluacionesAlumno, formatearNota } from "../services/evaluacionService";
 import { fechaParaInput, fechaHoy, formatearFecha, formatearFechaLarga, formatearDiaCorto } from "../utils/fechas";
-import { HORAS_PRACTICAS_REQUERIDAS } from "../data/agenda";
+import { HORAS_PRACTICAS_REQUERIDAS, BLOQUES_TEORICOS_REQUERIDOS, PRUEBAS_PSICOTECNICAS_REQUERIDAS } from "../data/agenda";
 import useAlerta from "../hooks/useAlerta";
 import BarraPanel from "../components/panel/BarraPanel";
 import AlertaFlotante from "../components/panel/AlertaFlotante";
@@ -144,13 +144,13 @@ function DashboardAlumno() {
   const etapas = [
     {
       titulo: "Evaluación psicotécnica",
-      estado: etiquetaPsicotecnico.texto,
+      estado: `${etiquetaPsicotecnico.texto} (${psicotecnicoAprobado ? PRUEBAS_PSICOTECNICAS_REQUERIDAS : 0} de ${PRUEBAS_PSICOTECNICAS_REQUERIDAS} pruebas)`,
       progreso: psicotecnicoAprobado ? 1 : 0,
     },
     {
       titulo: "Clases teóricas",
-      estado: `${porcentajeAsistencia.toFixed(0)}% de asistencia (${bloquesPresentes} de ${asistencias.length} bloques)`,
-      progreso: porcentajeAsistencia / 100,
+      estado: `${bloquesPresentes} de ${BLOQUES_TEORICOS_REQUERIDOS} bloques (${porcentajeAsistencia.toFixed(0)}% de asistencia)`,
+      progreso: Math.min(bloquesPresentes / BLOQUES_TEORICOS_REQUERIDOS, 1),
     },
     {
       titulo: "Prácticas de manejo",
@@ -525,7 +525,7 @@ function DashboardAlumno() {
             </tr>
             <tr className="border-b border-black/30">
               <td className="px-3 py-2 font-semibold">Asistencia a clases teóricas</td>
-              <td className="px-3 py-2">{porcentajeAsistencia.toFixed(0)}% ({bloquesPresentes} de {asistencias.length} bloques)</td>
+              <td className="px-3 py-2">{porcentajeAsistencia.toFixed(0)}% ({bloquesPresentes} de {BLOQUES_TEORICOS_REQUERIDOS} bloques)</td>
             </tr>
             <tr className="border-b border-black/30">
               <td className="px-3 py-2 font-semibold">Clases prácticas realizadas</td>

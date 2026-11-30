@@ -350,7 +350,7 @@ const clasesPracticasService = {
         const recursos = await cargarRecursosSede(pool, idSede, desde, hasta);
         const dias = [];
         for (let fecha = desde; fecha <= hasta; fecha = reserva.sumarDias(fecha, 1)) {
-            const bloques = reserva.BLOQUES_HORARIOS.map(({ inicio, fin }) => {
+            const bloques = reserva.bloquesDelDia(fecha).map(({ inicio, fin }) => {
                 let estado;
                 if (reserva.validarSolicitud({ fecha, horaInicio: inicio, horaFin: fin })) {
                     estado = 'NO_DISPONIBLE';
