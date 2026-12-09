@@ -5,6 +5,7 @@ import { fetchBloqueos, crearBloqueo, editarBloqueo, eliminarBloqueo } from "../
 import { fetchVehiculos } from "../../services/vehiculoService";
 import { fetchUsuarios } from "../../services/usuarioService";
 import { fechaParaInput, formatearFecha, fechaHoy } from "../../utils/fechas";
+import { bloquesDelDia } from "../../data/agenda";
 
 const MOTIVO_EXAMEN = "Salida a examen práctico municipal";
 
@@ -68,6 +69,28 @@ function MantenedorBloqueos({ mostrarAlerta, onCambio }) {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // Los bloqueos se eligen por bloques horarios de la escuela (40 min), no por hora libre.
+  const bloquesDisponibles = formData.fecha ? bloquesDelDia(formData.fecha) : [];
+  const bloquesHasta = bloquesDisponibles.filter((b) => !formData.horaInicio || b.fin > formData.horaInicio);
+
+  // Al cambiar la fecha los bloques pueden ser otros (el viernes termina antes): se limpia lo elegido que ya no exista
+  const cambiarFecha = (e) => {
+    const fecha = e.target.value;
+    const bloques = fecha ? bloquesDelDia(fecha) : [];
+    setFormData((prev) => ({
+      ...prev,
+      fecha,
+      horaInicio: bloques.some((b) => b.inicio === prev.horaInicio) ? prev.horaInicio : "",
+      horaFin: bloques.some((b) => b.fin === prev.horaFin) ? prev.horaFin : "",
+    }));
+  };
+
+  // Al cambiar el bloque inicial, el bloque final no puede quedar antes
+  const cambiarBloqueInicio = (e) => {
+    const horaInicio = e.target.value;
+    setFormData((prev) => ({ ...prev, horaInicio, horaFin: prev.horaFin && prev.horaFin <= horaInicio ? "" : prev.horaFin }));
+  };
+
   const abrirCrear = () => {
     setFormData({ ...FORMULARIO_VACIO, fecha: fechaHoy() });
     setIdEditando(null);
@@ -79,8 +102,9 @@ function MantenedorBloqueos({ mostrarAlerta, onCambio }) {
       idVehiculo: String(bloqueo.ID_VEHICULO),
       idInstructor: bloqueo.ID_INSTRUCTOR ? String(bloqueo.ID_INSTRUCTOR) : "",
       fecha: fechaParaInput(bloqueo.FECHA),
-      horaInicio: bloqueo.HORA_INICIO,
-      horaFin: bloqueo.HORA_FIN,
+      // Si el bloqueo antiguo no calza con los bloques actuales, se deja vacío para elegirlo de nuevo
+      horaInicio: bloquesDelDia(fechaParaInput(bloqueo.FECHA)).some((b) => b.inicio === bloqueo.HORA_INICIO) ? bloqueo.HORA_INICIO : "",
+      horaFin: bloquesDelDia(fechaParaInput(bloqueo.FECHA)).some((b) => b.fin === bloqueo.HORA_FIN) ? bloqueo.HORA_FIN : "",
       motivo: bloqueo.MOTIVO,
     });
     setIdEditando(bloqueo.ID_BLOQUEO);
@@ -96,13 +120,13 @@ function MantenedorBloqueos({ mostrarAlerta, onCambio }) {
   const guardarBloqueo = async () => {
     // Validar campos obligatorios
     if (!formData.idVehiculo || !formData.fecha || !formData.horaInicio || !formData.horaFin || !formData.motivo.trim()) {
-      mostrarAlerta("danger", "Completa vehículo, fecha, horario y motivo.");
+      mostrarAlerta("danger", "Completa vehículo, fecha, bloque horario y motivo.");
       return;
     }
 
     // Validar que la hora de término sea después de la de inicio (formato HH:MM)
     if (formData.horaFin <= formData.horaInicio) {
-      mostrarAlerta("danger", "La hora de término debe ser después de la hora de inicio.");
+      mostrarAlerta("danger", "El bloque final no puede ser anterior al bloque inicial.");
       return;
     }
 
@@ -262,20 +286,37 @@ function MantenedorBloqueos({ mostrarAlerta, onCambio }) {
             ))}
           </select>
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <label htmlFor="b-fecha" className="campo-etiqueta">Fecha</label>
-            <input id="b-fecha" name="fecha" type="date" className="campo" value={formData.fecha} onChange={handleChange} />
-          </div>
-          <div>
-            <label htmlFor="b-inicio" className="campo-etiqueta">Desde</label>
-            <input id="b-inicio" name="horaInicio" type="time" className="campo" value={formData.horaInicio} onChange={handleChange} />
-          </div>
-          <div>
-            <label htmlFor="b-fin" className="campo-etiqueta">Hasta</label>
-            <input id="b-fin" name="horaFin" type="time" className="campo" value={formData.horaFin} onChange={handleChange} />
-          </div>
+        <div>
+          <label htmlFor="b-fecha" className="campo-etiqueta">Fecha</label>
+          <input id="b-fecha" name="fecha" type="date" className="campo" value={formData.fecha} onChange={cambiarFecha} />
         </div>
+        {formData.fecha && bloquesDisponibles.length === 0 ? (
+          <p className="font-body text-sm text-[#E31B23] font-semibold">Ese día no hay clases (sábado o domingo). Elige un día de lunes a viernes.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="b-inicio" className="campo-etiqueta">Desde el bloque</label>
+              <select id="b-inicio" name="horaInicio" className="campo" value={formData.horaInicio} onChange={cambiarBloqueInicio}>
+                <option value="">Selecciona</option>
+                {bloquesDisponibles.map((b) => (
+                  <option key={b.inicio} value={b.inicio}>{b.inicio} – {b.fin}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="b-fin" className="campo-etiqueta">Hasta el bloque</label>
+              <select id="b-fin" name="horaFin" className="campo" value={formData.horaFin} onChange={handleChange}>
+                <option value="">Selecciona</option>
+                {bloquesHasta.map((b) => (
+                  <option key={b.fin} value={b.fin}>{b.inicio} – {b.fin}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+        <p className="font-body text-xs text-[#0D0D0D]/50 -mt-2">
+          Para bloquear un solo bloque, elige el mismo en ambos campos. Para varias clases seguidas, elige el primero y el último.
+        </p>
         <div>
           <label htmlFor="b-motivo" className="campo-etiqueta">Motivo</label>
           <input id="b-motivo" name="motivo" className="campo" value={formData.motivo} onChange={handleChange} />
