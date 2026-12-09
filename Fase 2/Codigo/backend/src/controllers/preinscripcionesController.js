@@ -39,4 +39,13 @@ const create = async (req, res) => {
     }
 };
 
-module.exports = { create };
+const listPendientes = async (req, res) => {
+    try {
+        return res.json(await preinscripcionesService.listPendientes());
+    } catch (error) {
+        console.error('Error al listar preinscripciones:', error);
+        return res.status(500).json({ mensaje: 'No se pudieron cargar las preinscripciones.' });
+    }
+};
+
+module.exports = { create, listPendientes };

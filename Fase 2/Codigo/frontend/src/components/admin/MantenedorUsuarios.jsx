@@ -11,6 +11,7 @@ import {
   buscarUsuarioPorRut,
 } from "../../services/usuarioService";
 import { fetchSedes } from "../../services/sedeService";
+import { fetchPreinscripciones, separarNombre } from "../../services/preinscripcionService";
 import { LARGO_MINIMO_CLAVE } from "../../services/recuperacionService";
 import { rutValido, normalizarRut, formatearRut, correoValido, nombreValido } from "../../utils/validaciones";
 
@@ -28,6 +29,8 @@ function MantenedorUsuarios({ mostrarAlerta, onCambio }) {
   const [usuarios, setUsuarios] = useState([]);
   const [roles, setRoles] = useState([]);
   const [sedes, setSedes] = useState([]);
+  const [preinscripciones, setPreinscripciones] = useState([]);
+  const [idPreinscripcion, setIdPreinscripcion] = useState("");
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
   const [recargar, setRecargar] = useState(0); // Se cambia para volver a pedir la lista
@@ -50,10 +53,16 @@ function MantenedorUsuarios({ mostrarAlerta, onCambio }) {
   useEffect(() => {
     const cargarDatos = async () => {
       try {
-        const [datosUsuarios, datosRoles, datosSedes] = await Promise.all([fetchUsuarios(), fetchRoles(), fetchSedes()]);
+        const [datosUsuarios, datosRoles, datosSedes, datosPreinscripciones] = await Promise.all([
+          fetchUsuarios(),
+          fetchRoles(),
+          fetchSedes(),
+          fetchPreinscripciones().catch(() => []), // Es opcional: si falla, el formulario sigue funcionando
+        ]);
         setUsuarios(datosUsuarios);
         setRoles(datosRoles);
         setSedes(datosSedes);
+        setPreinscripciones(datosPreinscripciones);
         setErrorCarga("");
       } catch (error) {
         console.error("Error al cargar usuarios:", error);
@@ -75,7 +84,31 @@ function MantenedorUsuarios({ mostrarAlerta, onCambio }) {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  // Precarga el formulario con los datos de una preinscripción (opcional).
+  const elegirPreinscripcion = (e) => {
+    const id = e.target.value;
+    setIdPreinscripcion(id);
+    if (!id) {
+      setFormData(FORMULARIO_VACIO);
+      return;
+    }
+    const pre = preinscripciones.find((p) => String(p.ID_PREINSCRIPCION) === id);
+    if (!pre) return;
+    const rolAlumno = roles.find((r) => String(r.NOMBRE_ROL).toUpperCase() === "ALUMNO");
+    const { nombre, apellido } = separarNombre(pre.NOMBRE);
+    setFormData({
+      ...FORMULARIO_VACIO,
+      rut: formatearRut(pre.RUT),
+      nombre,
+      apellido,
+      email: pre.CORREO || "",
+      idRol: rolAlumno ? String(rolAlumno.ID_ROL) : "",
+      idSede: pre.ID_SEDE ? String(pre.ID_SEDE) : "",
+    });
+  };
+
   const abrirCrear = () => {
+    setIdPreinscripcion("");
     setFormData(FORMULARIO_VACIO);
     setIdEditando(null);
     setShowModal(true);
@@ -98,6 +131,7 @@ function MantenedorUsuarios({ mostrarAlerta, onCambio }) {
   const cerrarModal = () => {
     setShowModal(false);
     setIdEditando(null);
+    setIdPreinscripcion("");
     setFormData(FORMULARIO_VACIO);
   };
 
@@ -307,6 +341,18 @@ function MantenedorUsuarios({ mostrarAlerta, onCambio }) {
         onCerrar={cerrarModal}
         onGuardar={guardarUsuario}
       >
+        {idEditando === null && preinscripciones.length > 0 && (
+          <div>
+            <label htmlFor="u-preinscripcion" className="campo-etiqueta">Cargar desde una preinscripción (opcional)</label>
+            <select id="u-preinscripcion" className="campo" value={idPreinscripcion} onChange={elegirPreinscripcion}>
+              <option value="">Ingresar los datos manualmente</option>
+              {preinscripciones.map((p) => (
+                <option key={p.ID_PREINSCRIPCION} value={p.ID_PREINSCRIPCION}>{p.NOMBRE} · {formatearRut(p.RUT)}</option>
+              ))}
+            </select>
+            <p className="font-body text-xs text-[#0D0D0D]/50 mt-1">Completa los datos del formulario; solo falta definir la contraseña inicial.</p>
+          </div>
+        )}
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="u-nombre" className="campo-etiqueta">Nombre</label>

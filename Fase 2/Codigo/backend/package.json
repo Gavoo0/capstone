@@ -9,7 +9,8 @@
     "predev": "npm --prefix ../frontend run build",
     "dev": "nodemon src/server.js",
     "create-admin": "node scripts/create-admin.js",
-    "create-generic-users": "node scripts/crear-usuarios-genericos.js"
+    "create-generic-users": "node scripts/crear-usuarios-genericos.js",
+    "load-test": "node scripts/prueba-carga.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
