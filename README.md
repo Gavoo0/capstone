@@ -2,6 +2,16 @@
 
 Plataforma web para gestionar los alumnos, clases prácticas, asistencia, evaluaciones y vehículos de la Escuela de Conductores Futuro.
 
+## Resumen del proyecto
+
+Proyecto de título en equipo para la Escuela de Conductores Futuro. La plataforma centraliza la preinscripción, la agenda de clases prácticas y el seguimiento académico de los alumnos. Los instructores y administradores pueden coordinar horarios y vehículos desde el mismo sistema.
+
+- **Mi aporte:** base de datos y backend, según la distribución del trabajo del equipo.
+- **Caso destacado:** antes de guardar una clase, el backend verifica la disponibilidad del instructor y del vehículo y comprueba que el alumno cumpla los requisitos académicos.
+- **Arquitectura:** interfaz en React, API REST con Node.js y Express, y persistencia en MySQL.
+
+[Instalación local](#instalación-local-con-mysql-windows-powershell) · [Cuentas de prueba](#cuentas-de-prueba) · [Equipo](#equipo)
+
 ## Funcionalidades
 
 - **Visitantes:** consultar cursos y sedes y enviar una preinscripción, que se guarda en MySQL.
